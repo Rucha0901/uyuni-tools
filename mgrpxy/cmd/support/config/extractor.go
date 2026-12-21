@@ -5,9 +5,12 @@
 package config
 
 import (
+	"errors"
+
 	"github.com/spf13/cobra"
 	"github.com/uyuni-project/uyuni-tools/shared"
 	"github.com/uyuni-project/uyuni-tools/shared/kubernetes"
+	. "github.com/uyuni-project/uyuni-tools/shared/l10n"
 	"github.com/uyuni-project/uyuni-tools/shared/podman"
 	"github.com/uyuni-project/uyuni-tools/shared/types"
 	"github.com/uyuni-project/uyuni-tools/shared/utils"
@@ -26,9 +29,7 @@ func extract(_ *types.GlobalFlags, flags *configFlags, _ *cobra.Command, _ []str
 	var fileList []string
 	if systemd.HasService(podman.ProxyService) {
 		fileList, err = podman.RunSupportConfigOnPodmanHost(systemd, tmpDir)
-	}
-
-	if utils.IsInstalled("kubectl") && utils.IsInstalled("helm") {
+	} else if utils.IsInstalled("kubectl") && utils.IsInstalled("helm") {
 		cnx := shared.NewConnection("kubectl", "", kubernetes.ProxyFilter)
 		var namespace string
 		namespace, err = cnx.GetNamespace("")
@@ -36,6 +37,8 @@ func extract(_ *types.GlobalFlags, flags *configFlags, _ *cobra.Command, _ []str
 			return err
 		}
 		fileList, err = kubernetes.RunSupportConfigOnKubernetesHost(tmpDir, namespace, kubernetes.ProxyFilter)
+	} else {
+		return errors.New(L("no installed proxy detected"))
 	}
 
 	if err != nil {
